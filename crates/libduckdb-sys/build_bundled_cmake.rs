@@ -1,3 +1,5 @@
+#[path = "select_binding.rs"]
+mod select_binding;
 use crate::{build_static_extension_autoregister, is_compiler, link_windows_system_libs, win_target, write_bindings};
 use std::{
     collections::BTreeSet,
@@ -36,6 +38,10 @@ pub fn main(out_dir: &str) {
     println!("cargo:rerun-if-env-changed=CMAKE_CXX_COMPILER_LAUNCHER");
     println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
 
+    println!("cargo:rerun-if-changed=select_binding.rs");
+    let overlay = Path::new(out_dir).join("duckdb-2.0.1-select");
+    let source_commit = select_binding::prepare(source_dir, &overlay);
+    let source_dir = overlay.as_path();
     let include_path = source_dir.join("src/include").canonicalize().unwrap();
     write_bindings(&include_path, out_dir);
 
@@ -63,6 +69,7 @@ pub fn main(out_dir: &str) {
     // Always overwrite the cached version, including when an override is removed.
     config
         .profile(&cmake_build_type)
+        .define("GIT_COMMIT_HASH", &source_commit)
         .define("DUCKDB_EXPLICIT_VERSION", &version)
         .define("BUILD_UNITTESTS", "0")
         .define("BUILD_SHELL", "0")
